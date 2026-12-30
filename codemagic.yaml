@@ -1,0 +1,29 @@
+workflows:
+  ios-unsigned:
+    name: Build unsigned iOS IPA
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    scripts:
+      - name: Build app without code signing
+        script: |
+          xcodebuild \
+            -project ClipForge/ClipForge.xcodeproj \
+            -scheme ClipForge \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$CM_BUILD_DIR/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+      - name: Package IPA
+        script: |
+          APP_PATH="$CM_BUILD_DIR/DerivedData/Build/Products/Release-iphoneos/ClipForge.app"
+          rm -rf "$CM_BUILD_DIR/ipa-package"
+          mkdir -p "$CM_BUILD_DIR/ipa-package/Payload"
+          cp -R "$APP_PATH" "$CM_BUILD_DIR/ipa-package/Payload/"
+          cd "$CM_BUILD_DIR/ipa-package"
+          zip -r "$CM_BUILD_DIR/ClipForge.ipa" Payload
+    artifacts:
+      - ClipForge.ipa
