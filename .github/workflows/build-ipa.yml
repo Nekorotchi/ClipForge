@@ -1,0 +1,51 @@
+name: Build unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ClipForge/**"
+      - ".github/workflows/build-ipa.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build app without code signing
+        run: >-
+          xcodebuild
+          -project ClipForge/ClipForge.xcodeproj
+          -scheme ClipForge
+          -configuration Release
+          -sdk iphoneos
+          -destination 'generic/platform=iOS'
+          -derivedDataPath "$RUNNER_TEMP/ClipForgeDerivedData"
+          CODE_SIGNING_ALLOWED=NO
+          CODE_SIGNING_REQUIRED=NO
+          CODE_SIGN_IDENTITY=""
+          build
+
+      - name: Package app as IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/ClipForgeDerivedData/Build/Products/Release-iphoneos/ClipForge.app"
+          PACKAGE_DIR="$RUNNER_TEMP/ipa-package"
+          test -d "$APP_PATH"
+          mkdir -p "$PACKAGE_DIR/Payload"
+          ditto "$APP_PATH" "$PACKAGE_DIR/Payload/ClipForge.app"
+          (cd "$PACKAGE_DIR" && /usr/bin/zip -qr "$GITHUB_WORKSPACE/ClipForge.ipa" Payload)
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClipForge-unsigned-ipa
+          path: ClipForge.ipa
+          if-no-files-found: error
+          retention-days: 14
